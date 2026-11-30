@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Windows.Data;
 using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
+using QNotch.Core;
 
 namespace QNotch.Modules.Clipboard;
 
@@ -79,20 +80,20 @@ public sealed partial class ClipboardState : ObservableObject
     {
         int n = Entries.Count;
         HasUnpinned = Entries.Any(e => !e.Pinned);
-        CountText = n == 1 ? "1 item" : $"{n} items";
+        CountText = L.P("clipboard.items", n);
         bool empty = n == 0 || View.IsEmpty;
         ShowUnavailable = !IsAvailable;
         ShowEmpty = IsAvailable && empty;
         ShowList = IsAvailable && !empty;
-        if (n == 0) { EmptyTitle = "Nothing copied yet"; EmptyMessage = "Text and images you copy will show up here."; }
+        if (n == 0) { EmptyTitle = L.T("clipboard.nothing-copied-yet"); EmptyMessage = L.T("clipboard.text-and-images-you-copy-will"); }
         else
         {
-            EmptyTitle = "No matches";
+            EmptyTitle = L.T("clipboard.no-matches");
             EmptyMessage = Filter switch
             {
-                ClipFilter.Code => "Code snippets you copy will show up here.",
-                ClipFilter.Images => "Images you copy will show up here.",
-                _ => "Text you copy will show up here.",
+                ClipFilter.Code => L.T("clipboard.code-snippets-you-copy-will-show"),
+                ClipFilter.Images => L.T("clipboard.images-you-copy-will-show-up"),
+                _ => L.T("clipboard.text-you-copy-will-show-up"),
             };
         }
     }

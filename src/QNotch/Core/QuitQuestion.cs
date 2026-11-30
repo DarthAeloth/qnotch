@@ -12,12 +12,12 @@ public static class QuitQuestion
     /// <summary>The fixed answers in display order: the analytics target and the button text. Skip, Esc and closing record <see cref="Skipped"/>.</summary>
     public static readonly IReadOnlyList<(string Target, string Label)> Answers =
     [
-        ("quit_in_the_way", "It gets in my way"),
-        ("quit_not_useful", "Nothing in it I'd use"),
-        ("quit_missing_feature", "It's missing something I need"),
-        ("quit_not_working", "Something didn't work"),
-        ("quit_just_trying", "Just having a look"),
-        ("quit_back_later", "Closing it for now, I'll be back"),
+        ("quit_in_the_way", L.T("shell.quit.it-gets-in-my-way")),
+        ("quit_not_useful", L.T("shell.quit.nothing-in-it-id-use")),
+        ("quit_missing_feature", L.T("shell.quit.its-missing-something-i-need")),
+        ("quit_not_working", L.T("shell.quit.something-didnt-work")),
+        ("quit_just_trying", L.T("shell.quit.just-having-a-look")),
+        ("quit_back_later", L.T("shell.quit.closing-it-for-now-ill-be")),
     ];
 
     public const string Skipped = "quit_skipped";

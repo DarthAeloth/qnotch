@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using QNotch.Core;
 using QNotch.Theme;
 
 namespace QNotch.Modules.Notifications;
@@ -14,43 +15,43 @@ internal static class NotificationsSettingsSection
     public static FrameworkElement Create(NotificationsModule m, NotificationsState st)
     {
         var cfg = m.Config;
-        var page = UiKit.Page("Notifications");
-        page.Children.Add(UiKit.SettingsIntro("Choose when notifications can interrupt you. History and replies stay available when alerts are muted."));
+        var page = UiKit.Page(L.T("notifications.settings.notifications"));
+        page.Children.Add(UiKit.SettingsIntro(L.T("notifications.settings.choose-when-notifications-can-interrupt-you")));
         var behavior = new List<FrameworkElement>();
-        behavior.Add(UiKit.SettingsRow("Mute notifications", "Until you unmute, including after a restart. Saved on this PC.", NotificationMuteViews.Button(m, st)));
+        behavior.Add(UiKit.SettingsRow(L.T("notifications.settings.mute-notifications"), L.T("notifications.settings.mute-notifications.hint"), NotificationMuteViews.Button(m, st)));
 
-        behavior.Add(UiKit.SettingsRow("Show a toast for", "How long an alert stays under the pill. A sender can set its own time.",
-            Choice(ToastSeconds, cfg.ToastSeconds, s => s == 0 ? "Off" : $"{s} seconds", v => { QNotch.Core.Analytics.Track("settings", "change", target: "notifications_toast_seconds"); cfg.ToastSeconds = v; m.SaveSettings(); })));
-        behavior.Add(UiKit.SettingsRow("Play a sound", "Choose the sound in Settings, Sounds.",
+        behavior.Add(UiKit.SettingsRow(L.T("notifications.settings.show-a-toast-for"), L.T("notifications.settings.show-a-toast-for.hint"),
+            Choice(ToastSeconds, cfg.ToastSeconds, s => s == 0 ? L.T("notifications.settings.off") : L.P("notifications.settings.seconds", s), v => { QNotch.Core.Analytics.Track("settings", "change", target: "notifications_toast_seconds"); cfg.ToastSeconds = v; m.SaveSettings(); })));
+        behavior.Add(UiKit.SettingsRow(L.T("notifications.settings.play-a-sound"), L.T("notifications.settings.play-a-sound.hint"),
             UiKit.Toggle(cfg.Sound, on => { QNotch.Core.Analytics.Track("settings", "change", target: "notifications_sound", enabled: on); cfg.Sound = on; m.SaveSettings(); })));
-        behavior.Add(UiKit.SettingsRow("Open the panel on errors", "Open Notifications automatically. Never while a game is running.",
+        behavior.Add(UiKit.SettingsRow(L.T("notifications.settings.open-the-panel-on-errors"), L.T("notifications.settings.open-the-panel-on-errors.hint"),
             UiKit.Toggle(cfg.OpenOnError, on => { QNotch.Core.Analytics.Track("settings", "change", target: "notifications_open_on_error", enabled: on); cfg.OpenOnError = on; m.SaveSettings(); })));
-        behavior.Add(UiKit.SettingsRow("Quiet during calls", "While the microphone is in use, only questions awaiting a reply can show a toast. The panel stays closed.",
+        behavior.Add(UiKit.SettingsRow(L.T("notifications.settings.quiet-during-calls"), L.T("notifications.settings.quiet-during-calls.hint"),
             UiKit.Toggle(cfg.QuietDuringCalls, on => { QNotch.Core.Analytics.Track("settings", "change", target: "notifications_quiet_during_calls", enabled: on); cfg.QuietDuringCalls = on; m.SaveSettings(); m.ApplyQuiet(); })));
-        var alerts = UiKit.SettingsGroup(behavior, "Alerts");
+        var alerts = UiKit.SettingsGroup(behavior, L.T("notifications.settings.alerts"));
         var quietStatus = UiKit.BindVisible(Status(st, nameof(NotificationsState.QuietStatus)), st, nameof(NotificationsState.IsQuiet));
         quietStatus.Margin = new Thickness(4, 8, 4, 0);
         alerts.Children.Add(quietStatus);
         page.Children.Add(alerts);
 
         var history = new List<FrameworkElement>();
-        history.Add(UiKit.SettingsRow("Keep history for", "Keep up to 500 notifications. Older entries are removed.",
-            Choice(RetentionDays, cfg.RetentionDays, d => d == 1 ? "1 day" : $"{d} days", v => { QNotch.Core.Analytics.Track("settings", "change", target: "notifications_retention_days"); cfg.RetentionDays = v; m.SaveSettings(); })));
-        var test = new Button { Content = "Send test", Padding = new Thickness(14, 6, 14, 6) };
+        history.Add(UiKit.SettingsRow(L.T("notifications.settings.keep-history-for"), L.T("notifications.settings.keep-history-for.hint"),
+            Choice(RetentionDays, cfg.RetentionDays, d => L.P("notifications.settings.days", d), v => { QNotch.Core.Analytics.Track("settings", "change", target: "notifications_retention_days"); cfg.RetentionDays = v; m.SaveSettings(); })));
+        var test = new Button { Content = L.T("notifications.settings.send-test"), Padding = new Thickness(14, 6, 14, 6) };
         test.Click += (_, _) => m.SendTest();
-        history.Add(UiKit.SettingsRow("Try it", "Send a sample notification using your current alert settings.", test));
-        page.Children.Add(UiKit.SettingsGroup(history, "History and testing"));
+        history.Add(UiKit.SettingsRow(L.T("notifications.settings.try-it"), L.T("notifications.settings.try-it.hint"), test));
+        page.Children.Add(UiKit.SettingsGroup(history, L.T("notifications.settings.history-and-testing")));
 
         // ----- senders -----
         var cli = new StackPanel { Margin = new Thickness(16, 12, 16, 12) };
-        cli.Children.Add(Note("Run QNotch.exe notify \"Title\" \"Text\" from a script. Use QNotch.exe notify --help for options. Apps can also send JSON to the current-user named pipe."));
+        cli.Children.Add(Note(L.T("notifications.settings.run-qnotch-exe-notify-title-text")));
         var pipeStatus = Status(st, nameof(NotificationsState.PipeStatus));
         pipeStatus.Margin = new Thickness(0, 8, 0, 0);
         cli.Children.Add(pipeStatus);
-        page.Children.Add(UiKit.SettingsGroup([cli], "Command line and pipe"));
+        page.Children.Add(UiKit.SettingsGroup([cli], L.T("notifications.settings.command-line-and-pipe")));
 
         var http = new List<FrameworkElement>();
-        http.Add(UiKit.SettingsRow("Accept HTTP requests", "On this computer only. Requires the token below; web pages are refused.",
+        http.Add(UiKit.SettingsRow(L.T("notifications.settings.accept-http-requests"), L.T("notifications.settings.accept-http-requests.hint"),
             UiKit.Toggle(cfg.HttpEnabled, on => { QNotch.Core.Analytics.Track("settings", "change", target: "notifications_http_enabled", enabled: on); cfg.HttpEnabled = on; m.ApplyHttp(); })));
         var port = new TextBox { Text = cfg.HttpPort.ToString(), Width = 80, MaxLength = 5 };
         void ApplyPort()
@@ -61,21 +62,21 @@ internal static class NotificationsSettingsSection
         }
         port.LostFocus += (_, _) => ApplyPort();
         port.KeyDown += (_, e) => { if (e.Key == Key.Enter) ApplyPort(); };
-        http.Add(UiKit.SettingsRow("Port", "1024 to 65535. Press Enter to apply.", port));
+        http.Add(UiKit.SettingsRow(L.T("notifications.settings.port"), L.T("notifications.settings.port.hint"), port));
 
         var shown = new TextBlock { Style = (Style)Application.Current.FindResource("Muted"), FontFamily = new System.Windows.Media.FontFamily("Cascadia Mono, Consolas"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
-        void ShowToken() => shown.Text = m.Token.Length > 6 ? m.Token[..6] + "..." : "not ready";
+        void ShowToken() => shown.Text = m.Token.Length > 6 ? m.Token[..6] + "..." : L.T("notifications.settings.not-ready");
         ShowToken();
-        var copy = new Button { Content = "Copy", Padding = new Thickness(14, 6, 14, 6) };
+        var copy = new Button { Content = L.T("notifications.settings.copy"), Padding = new Thickness(14, 6, 14, 6) };
         copy.Click += (_, _) => { QNotch.Core.Analytics.Track("notifications", "copy_token"); if (m.Token.Length > 0) System.Windows.Clipboard.SetText(m.Token); };
-        var renew = new Button { Content = "New token", Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(8, 0, 0, 0), ToolTip = "Replaces the token: senders using the old one are refused" };
+        var renew = new Button { Content = L.T("notifications.settings.new-token"), Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(8, 0, 0, 0), ToolTip = L.T("notifications.settings.replaces-the-token-senders-using-the.tip") };
         renew.Click += (_, _) => { m.RenewToken(); ShowToken(); };
         var tokenRow = new StackPanel { Orientation = Orientation.Horizontal };
         tokenRow.Children.Add(shown);
         tokenRow.Children.Add(copy);
         tokenRow.Children.Add(renew);
-        http.Add(UiKit.SettingsRow("Token", "Authorization: Bearer <token>. Stored in Windows Credential Manager.", tokenRow));
-        var local = UiKit.SettingsGroup(http, "Local HTTP");
+        http.Add(UiKit.SettingsRow(L.T("notifications.settings.token"), L.T("notifications.settings.token.hint"), tokenRow));
+        var local = UiKit.SettingsGroup(http, L.T("notifications.settings.local-http"));
         var httpStatus = Status(st, nameof(NotificationsState.HttpStatus));
         httpStatus.Margin = new Thickness(4, 8, 4, 0);
         local.Children.Add(httpStatus);
@@ -84,7 +85,7 @@ internal static class NotificationsSettingsSection
         // ----- per-app mute -----
         var appRows = new List<FrameworkElement>();
         var apps = st.Items.Select(n => n.App).Concat(cfg.MutedApps).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(a => a, StringComparer.OrdinalIgnoreCase).ToList();
-        if (apps.Count == 0) appRows.Add(new Border { Padding = new Thickness(16, 12, 16, 12), Child = Note("Apps appear here after their first notification.") });
+        if (apps.Count == 0) appRows.Add(new Border { Padding = new Thickness(16, 12, 16, 12), Child = Note(L.T("notifications.settings.apps-appear-here-after-their-first")) });
         foreach (var app in apps)
             appRows.Add(UiKit.SettingsRow(app, null, UiKit.Toggle(!cfg.MutedApps.Contains(app, StringComparer.OrdinalIgnoreCase), on =>
             { QNotch.Core.Analytics.Track("notifications", "mute_app", enabled: !on);
@@ -92,7 +93,7 @@ internal static class NotificationsSettingsSection
                 if (!on) cfg.MutedApps.Add(app);
                 m.SaveSettings();
             })));
-        page.Children.Add(UiKit.SettingsGroup(appRows, "Apps", "Turn an app off to silence its alerts and unread count. Its notifications still go into history."));
+        page.Children.Add(UiKit.SettingsGroup(appRows, L.T("notifications.settings.apps"), L.T("notifications.settings.turn-an-app-off-to-silence")));
         return page;
     }
 
