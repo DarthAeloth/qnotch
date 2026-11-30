@@ -115,7 +115,7 @@ final class DebugCommands {
                 return ["path": url.path]
             })
         case "press":
-            try press(try args.required("id", for: command), button: try args.string("button"), off: try args.bool("off"))
+            try press(try args.required("id", for: command), button: try args.string("button"), off: try args.bool("off"), item: try args.number("item"))
             return Step()
         case "type":
             try type(try args.required("text", for: command), into: try args.string("id"))
@@ -271,7 +271,16 @@ final class DebugCommands {
         return true
     }
 
-    private func press(_ id: String, button: String? = nil, off: Bool = false) throws {
+    /// The pop-up item `press` chooses: a whole number from 0 to the last item. Anything else is an error, never a trap.
+    static func popUpItem(_ item: Double?, count: Int, id: String) throws -> Int {
+        guard let item else { throw Failure("press cannot open a pop-up (id \(id)); choose with --item <index>") }
+        guard item.isFinite, item == item.rounded(), item >= 0, item < Double(count) else {
+            throw Failure("item must be a whole number from 0 to \(count - 1) for the pop-up with id \(id)")
+        }
+        return Int(item)
+    }
+
+    private func press(_ id: String, button: String? = nil, off: Bool = false, item: Double? = nil) throws {
         if let button {
             guard button == "middle" else { throw Failure("button must be middle") }
             guard let target = try find(id) as? MiddleClickTarget else { throw Failure("the control with id \(id) has no middle-click action") }
@@ -287,8 +296,10 @@ final class DebugCommands {
         let view = try find(id)
         if let control = view as? NSControl, !control.isEnabled { throw Failure("the control with id \(id) is disabled") }
         switch view {
-        case is NSPopUpButton:
-            throw Failure("press cannot choose a pop-up item (id \(id))")
+        case let popUp as NSPopUpButton:
+            // A pop-up's menu would block; `item` chooses by position without opening it.
+            popUp.selectItem(at: try Self.popUpItem(item, count: popUp.numberOfItems, id: id))
+            popUp.sendAction(popUp.action, to: popUp.target)
         case let toggle as NSSwitch:
             toggle.state = toggle.state == .on ? .off : .on
             toggle.sendAction(toggle.action, to: toggle.target)
