@@ -300,6 +300,7 @@
     "settings.gamemode.status-on-forced": "Attivata (forzata)",
     "settings.gamemode.status-on-is-full-screen": "Attivata: {0} è a schermo intero",
     "settings.gamemode.while-a-game-or-full-screen": "Mentre un gioco o un'app a schermo intero è in primo piano, il notch si fa da parte: non si apre, ignora il puntatore e mostra solo una discreta riga di stato.",
+    "settings.general.all-displays.hint": "Ogni schermo mostra il notch. Il pannello si apre sullo schermo dove lo usi.",
     "settings.general.changes": "Modifica {0}.",
     "settings.general.check-a-code-to-see-what": "Verifica un codice per vedere cosa cambia.",
     "settings.general.close-delay.hint": "Quanto tempo passa da quando il puntatore esce a quando il pannello si chiude.",

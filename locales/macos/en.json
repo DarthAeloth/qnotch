@@ -305,6 +305,7 @@
     "settings.gamemode.status-on-forced": "On (forced)",
     "settings.gamemode.status-on-is-full-screen": "On: {0} is full screen",
     "settings.gamemode.while-a-game-or-full-screen": "While a game or full-screen app is in front, the notch steps aside: it does not open, ignores the pointer and shows only a quiet status line.",
+    "settings.general.all-displays.hint": "Every display shows the notch. The panel opens on the display where you use it.",
     "settings.general.apply-and-restart": "Apply and Restart",
     "settings.general.changes": "Changes {0}.",
     "settings.general.check-a-code-to-see-what": "Check a code to see what it changes.",
