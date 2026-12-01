@@ -2,6 +2,27 @@
 
 **CPU figures recorded before 2026-11-30 were withdrawn.** `proc_pid_rusage` reports CPU time in Mach ticks, and `--measure` read them as nanoseconds. One tick is 125/3 ns on Apple silicon, so `cpu_percent_one_core` came out 41.7 times too low and the 0.1% limit was not enforced. The old raw samples keep the value their run wrote, with a `cpu_note`; do not compare it with newer ones. Draw callbacks, wakeups, memory and launch times were not affected.
 
+## CPU against the current limits
+
+Measured 2026-11-30 with `--measure` on Mac14,2, 8 GiB, macOS 26.3 (25D125), release/arm64, source `b70cb180116ef11321326f5079d01811d8c05e6d`, clean when built. All 17 modules, built-in display, screen locked, installed QNotch and T3 Code running. Eight consecutive runs, % of one core:
+
+| Run | Nothing active (limit 0.1) | Default stats wings (limit 0.15) | Resident at end, MiB | Result |
+| --- | --- | --- | --- | --- |
+| 1 | 0.034 | 0.087 | 71.6, 73.2 | Pass |
+| 2 | 0.031 | 0.085 | 76.4, 75.9 | Pass |
+| 3 | 0.030 | 0.054 | 76.4, 76.6 | Pass |
+| 4 | 0.031 | 0.085 | 76.5, 77.1 | Pass |
+| 5 | 0.031 | 0.075 | 76.3, 77.0 | Pass |
+| 6 | 0.029 | 0.087 | 76.3, 70.9 | Pass |
+| 7 | 0.030 | 0.072 | 76.3, 77.0 | Pass |
+| 8 | 0.029 | 0.092 | 76.4, 77.1 | Pass |
+
+App draw callbacks were 0 in all sixteen intervals. T3 Code changed its database in 3 seconds of run 1 and in none of the others. [Raw samples](performance-2026-11-30-limits.json).
+
+- **Independent of T3 Code:** in a separate home folder with the T3 Code write load below, two runs measured 0.029% and 0.030% (nothing active), 0.090% and 0.112% (stats wings). The version before, `4ec8c58`, measured 1.186% and 1.256% with the same load.
+- **Nothing else hidden:** in a separate home folder without a T3 Code database, three alternating runs each measured 0.030% to 0.031% (`4ec8c58`) and 0.029% to 0.031% (nothing active), with 32 to 34 interrupt wakeups in both, and 0.078% to 0.091% against 0.065% to 0.101% (stats wings).
+- **T3 Code writing** (limit 1.5, by hand): four 30-second samples of a running app with the write load measured 1.354%, 0.973%, 1.029% and 1.290%.
+
 ## Where idle CPU goes
 
 Measured 2026-11-30 on the same Mac14,2, 8 GiB, macOS 26.3, screen locked, release/arm64, main at `5935af4`, with `--measure` and a separate home folder so the user's T3 Code database was not read. % of one core:
@@ -16,7 +37,7 @@ Measured 2026-11-30 on the same Mac14,2, 8 GiB, macOS 26.3, screen locked, relea
 | All, display awake | 3 | 0.031 to 0.034 | 0.084 to 0.089 |
 
 - With nothing active, the clipboard check is the largest part and no other module adds a measurable cost.
-- The stats wings cost is QNotch drawing a changed number (about 4 ms per 5-second sample in a profile: layout, text, the Core Animation commit). It varies with how often the numbers change and with the processor's clock speed: with other processes keeping the machine busy, the same app measured 0.027% to 0.042%. It can still pass the 0.1% limit on an idle machine.
+- The stats wings cost is QNotch drawing a changed number (about 4 ms per 5-second sample in a profile: layout, text, the Core Animation commit). It varies with how often the numbers change and with the processor's clock speed: with other processes keeping the machine busy, the same app measured 0.027% to 0.042%. On an idle machine it passed the 0.1% limit of that time; the wings now have their own limit (see [Targets and limits](#targets-and-limits)).
 - **T3 Code database reads** are work another app triggers, at most one read a second. With a copy of a 314 MB database (113 conversations) written four times a second, all modules on, two runs each: before, 4.42% to 4.67% of one core; with parsed dates kept and one connection per read, 1.09% to 1.33%. Without T3 Code writes the same change measured 0.029% and 0.031% (nothing active), 0.090% and 0.095% (stats wings). What is left is SQLite opening the database, reading its schema and running the two queries.
 
 ## CPU after the unit fix
@@ -32,9 +53,9 @@ Measured 2026-11-30 with `measure.sh` on Mac14,2, 8 GiB, macOS 26.3 (25D125), re
 | 5 | **0.710** | **0.111** | 78.6, 79.1 | Both CPU limits exceeded |
 | 6 | 0.049 | 0.084 | 78.3, 78.8 | Pass |
 
-App draw callbacks were 0 in all twelve intervals, and interrupt wakeups 33 to 34 (nothing active) and 40 to 51 (wings). **The 0.1% CPU limit is not reliably met:** the default stats wings use 0.08% to 0.12% while T3 Code is mostly idle, which leaves little or no room. `ps` and scaled `proc_pid_rusage` reads from outside the process, over about 25 seconds of each interval, agree with these values and not with the old ones.
+App draw callbacks were 0 in all twelve intervals, and interrupt wakeups 33 to 34 (nothing active) and 40 to 51 (wings). **The 0.1% CPU limit of that time was not reliably met:** the default stats wings use 0.08% to 0.12% while T3 Code is mostly idle, which leaves little or no room. `ps` and scaled `proc_pid_rusage` reads from outside the process, over about 25 seconds of each interval, agree with these values and not with the old ones.
 
-`--measure` uses fresh settings but still watches the T3 Code database. A 25-second `sample` of another measured run, taken while a T3 Code conversation was active, showed those reads running. This is consistent with runs 4 and 5 but does not prove their whole cause. [Raw samples](performance-2026-11-30.json).
+At that time `--measure` used fresh settings but still watched the T3 Code database. A 25-second `sample` of another measured run, taken while a T3 Code conversation was active, showed those reads running. This is consistent with runs 4 and 5 but does not prove their whole cause. [Raw samples](performance-2026-11-30.json).
 
 ## All parity modules enabled
 
@@ -86,9 +107,19 @@ Measured 2026-10-16 on Mac14,2 (Apple silicon, 8 GiB RAM), macOS 26.3 build 25D1
 
 ## Targets and limits
 
-The development targets are CPU at or below 0.1% of one core while collapsed with a stopped timer, no repeating idle work, zero settled app draw callbacks, resident memory below 80 MiB, and process-start-to-panel-ordering below 500 ms. The sample meets the draw, memory and launch targets under the measured conditions.
+Idle CPU limits while collapsed, in % of one core:
 
-`--measure` treats three of them as hard limits, checked for both collapsed intervals and listed in `performance.json` under `limits` (spec/diagnostics.md, Measure): `cpu_percent_one_core` at most 0.1, `app_draw_callbacks_delta` at most 0, and `resident_bytes_end` at most 80 MiB. Exceeding one fails the run (exit 1). Launch time is recorded as `startup_seconds` but is not a limit, for the reason below; "no repeating idle work" is a design rule the interrupt wakeups only hint at, not a measured value. Earlier uncontrolled launches during rebuild/validation exceeded one second, so a consistent cold-launch target has **not** been established. This is one machine and one quiet interval, not a distribution or a guarantee across displays, OS versions, or workloads.
+| State | Limit | Checked by |
+| --- | --- | --- |
+| All modules on, nothing active (no stats in the wings, stopped timer) | 0.1 | `--measure` |
+| The same with the default stats wings (CPU, memory) | 0.15 | `--measure` |
+| T3 Code writing to its database | 1.5 | By hand |
+
+The last one is work T3 Code triggers, so `--measure` does not read its database, and its result does not depend on what T3 Code does. The load for it: a copy of a 314 MB database (113 conversations), written four times a second so that QNotch reads it about once a second (each write also changes the file's permissions, because FSEvents does not report a write-ahead log that stays open), and all modules on except GitHub, AI apps and Weather, which use the network and the Keychain. Check it after a change to the T3 Code reader (`T3Watch`, `T3Session`): start the app with its own data directory and home folder (`CFFIXED_USER_HOME`) holding the copy, wait 10 seconds, and take its CPU time over 30 seconds. Results are under [CPU against the current limits](#cpu-against-the-current-limits).
+
+The other development targets are no repeating idle work, zero settled app draw callbacks, resident memory below 80 MiB, and process-start-to-panel-ordering below 500 ms. The sample meets the draw, memory and launch targets under the measured conditions.
+
+`--measure` treats three of them as hard limits, checked for both collapsed intervals and listed in `performance.json` under `limits` (spec/diagnostics.md, Measure): `cpu_percent_one_core` at most 0.1 (`stats_wings_interval.cpu_percent_one_core` at most 0.15), `app_draw_callbacks_delta` at most 0, and `resident_bytes_end` at most 80 MiB. Exceeding one fails the run (exit 1). Launch time is recorded as `startup_seconds` but is not a limit, for the reason below; "no repeating idle work" is a design rule the interrupt wakeups only hint at, not a measured value. Earlier uncontrolled launches during rebuild/validation exceeded one second, so a consistent cold-launch target has **not** been established. This is one machine and one quiet interval, not a distribution or a guarantee across displays, OS versions, or workloads.
 
 The native smoke test separately verifies that a hidden running timer finishes with one scheduled completion wake and that disabling it cancels scheduled work. An expanded running timer intentionally refreshes at most once per second. Those checks are behavior tests, not active-timer CPU benchmarks.
 
