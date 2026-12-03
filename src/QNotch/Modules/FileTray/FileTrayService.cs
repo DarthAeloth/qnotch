@@ -35,7 +35,14 @@ public sealed class FileTrayService
 
     /// <summary>Adds references (newest first). Existing entries move to the front.</summary>
     public void Add(IEnumerable<string> paths)
-    { QNotch.Core.Analytics.Track("files", "add", "ui");
+    {
+        QNotch.Core.Analytics.Track("files", "add", "ui");
+        Insert(paths);
+    }
+
+    /// <summary>Puts the paths at the front (existing entries move there), saves and shows the add text. No analytics of its own.</summary>
+    void Insert(IEnumerable<string> paths)
+    {
         var added = new List<TrayItem>();
         var seen = 0;
         foreach (var raw in paths)
@@ -53,6 +60,33 @@ public sealed class FileTrayService
         Commit();
         Enqueue(added);
         SetStatus(added.Count == 1 ? L.T("filetray.added", added[0].Name) : L.P("filetray.added-items", added.Count));
+    }
+
+    // ---------- paste (spec/file-tray.md) ----------
+
+    /// <summary>Whether the clipboard names files or folders (File Explorer's Copy or Cut). Asked when a menu opens; nothing watches the clipboard.
+    /// The smoke check swaps in a stand-in so it never touches the user's clipboard.</summary>
+    internal Func<bool> ClipboardHasFiles { get; set; } = () =>
+    {
+        try { return System.Windows.Clipboard.ContainsFileDropList(); }
+        catch (Exception ex) { Log.Warn("FileTray: clipboard check failed", ex); return false; }
+    };
+
+    /// <summary>The files and folders on the clipboard, empty when it holds none, null when it can't be read (another app holds it).</summary>
+    internal Func<IReadOnlyList<string>?> ReadClipboardFiles { get; set; } = () =>
+    {
+        try { return System.Windows.Clipboard.ContainsFileDropList() ? System.Windows.Clipboard.GetFileDropList().Cast<string>().ToArray() : []; }
+        catch (Exception ex) { Log.Warn("FileTray: clipboard read failed", ex); return null; }
+    };
+
+    /// <summary>Adds the clipboard's files like <see cref="Add"/>, counted as a paste only. Never changes the clipboard or the files.</summary>
+    public void Paste()
+    {
+        var files = ReadClipboardFiles();
+        if (files is null) { SetStatus(L.T("filetray.could-not-read-the-clipboard")); return; }
+        if (files.Count == 0) { SetStatus(L.T("filetray.no-files-on-the-clipboard")); return; }
+        QNotch.Core.Analytics.Track("files", "paste", "ui");
+        Insert(files);
     }
 
     public void Remove(TrayItem item)
