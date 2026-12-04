@@ -199,17 +199,46 @@
 .gaming .qn-menubar,
 .gaming .qn-dock { opacity: 0; pointer-events: none; }
 
-/* The camera housing: hardware, always there. */
+/* The camera housing: hardware, always there. It sits above the notch so the camera shows through the
+   wings; clicks and hovers pass to the pill underneath. */
 .qn-housing {
   position: absolute;
   top: 0;
   left: 50%;
-  z-index: 99999;
+  z-index: 100001;
+  pointer-events: none;
   width: 150px;
   height: 30px;
   margin-left: -75px;
   border-radius: 0 0 10px 10px;
   background: #000;
+}
+
+/* The camera: a dark lens with a faint blue-violet glint, and the sensor beside it. */
+.qn-housing::before,
+.qn-housing::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  border-radius: 50%;
+}
+
+.qn-housing::before {
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  background:
+    radial-gradient(circle at 36% 34%, rgba(150, 170, 255, 0.55) 0 1px, transparent 1.6px),
+    radial-gradient(circle, #0b0d1c 0 2.2px, #1b1f3d 2.8px, #11132a 3.6px, #050509 4.5px);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+
+.qn-housing::after {
+  width: 3px;
+  height: 3px;
+  margin: -1.5px 0 0 12px;
+  background: #141420;
 }
 
 /* The notch: black like the bezel, grown out of the housing. */
