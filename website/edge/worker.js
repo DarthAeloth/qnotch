@@ -1,9 +1,17 @@
-// qnot.ch/qn/*, two jobs. See README.md here and spec/website-analytics.md.
-// - Passes the site's analytics events on to PostHog's EU Cloud, so they come from qnot.ch itself. It forwards only
-//   event POSTs and nothing else, so it can't be used as an open proxy.
+// Three jobs on qnot.ch. See README.md here.
+// - /qn/*: passes the site's analytics events on to PostHog's EU Cloud, so they come from qnot.ch itself. It forwards
+//   only event POSTs and nothing else, so it can't be used as an open proxy. See spec/website-analytics.md.
 // - GET /qn/installs: the number of QNotch installs the site shows, from one fixed PostHog query kept for a day.
+// - /download/QNotch-macos-arm64.dmg: redirects to the newest Mac release's disk image, so the site's Mac buttons
+//   follow a release without a rebuild.
 
-export const PREFIX = '/qn';
+import { MAC_PATH, MAC_RELEASES, isMacAsset, macDmg } from './mac-release.js';
+
+// Only functions are exported here: wrangler dev's local runtime refuses to start when the main module exports a string.
+const PREFIX = '/qn';
+const RELEASES = 'https://api.github.com/repos/Somafet/qnotch/releases?per_page=40';
+// How long Cloudflare keeps GitHub's answer, and browsers the redirect. A new release shows within this time.
+const TTL = 300;
 // posthog-js with flags and remote config off sends events to /e/; the others are the ingestion's capture paths.
 const CAPTURE = ['/e/', '/i/v0/e/', '/batch/', '/capture/'];
 const UPSTREAM = 'https://eu.i.posthog.com';
@@ -34,7 +42,7 @@ export async function proxy(request, { upstream = UPSTREAM, send = fetch } = {})
   });
 }
 
-export const INSTALLS_PATH = `${PREFIX}/installs`;
+const INSTALLS_PATH = `${PREFIX}/installs`;
 const QUERY_API = 'https://eu.posthog.com/api/projects/327250/query/';
 // Cloudflare keeps the count for a day; a browser for an hour. A failed lookup is kept for five minutes.
 const INSTALLS_TTL = 86400;
@@ -92,6 +100,54 @@ export async function installs(request, env = {}, { send = fetch, cache = global
   return response;
 }
 
+// The last disk image GitHub named, kept for a week, so a refused or failed GitHub request still downloads.
+const LAST_GOOD = 'https://qnot.ch/download/.last-good-mac';
+const LAST_GOOD_TTL = 7 * 24 * 3600;
+
+/**
+ * The Mac download. `send` is fetch and `cache` the Workers cache, both swapped out in tests. `token` is an optional
+ * read-only GitHub token (the GITHUB_TOKEN secret): Workers share their outgoing addresses, so GitHub's 60 requests an
+ * hour without a token can run out on other people's traffic.
+ */
+export async function download(request, { send = fetch, cache = globalThis.caches?.default, token, waitUntil } = {}) {
+  const url = new URL(request.url);
+  if (url.pathname !== MAC_PATH) return new Response('Not found', { status: 404 });
+  if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { allow: 'GET, HEAD' } });
+
+  let target;
+  // Only a refused or failed request falls back to the last good answer. When GitHub answers and lists no disk image
+  // (the release was pulled), the visitor goes to the release list, not to a file that may be gone.
+  let failed = true;
+  try {
+    const res = await send(RELEASES, {
+      headers: { accept: 'application/vnd.github+json', 'user-agent': 'qnot.ch', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      // Cloudflare keeps GitHub's list for TTL seconds, and doesn't store a refusal or an error (-1).
+      cf: { cacheTtlByStatus: { '200-299': TTL, '300-599': -1 }, cacheEverything: true },
+    });
+    if (res.ok) { target = macDmg(await res.json())?.browser_download_url; failed = false; }
+  } catch {
+    // The last good answer, or the release list, below.
+  }
+  if (target && cache) {
+    const save = cache.put(LAST_GOOD, new Response(target, { headers: { 'cache-control': `public, max-age=${LAST_GOOD_TTL}` } })).catch(() => {});
+    if (waitUntil) waitUntil(save); else await save;
+  } else if (failed && cache) {
+    const kept = await cache.match(LAST_GOOD).then(r => r?.text()).catch(() => undefined);
+    if (isMacAsset(kept)) target = kept;
+  }
+  return new Response(null, {
+    status: 302,
+    headers: target
+      ? { location: target, 'cache-control': `public, max-age=${TTL}` }
+      : { location: MAC_RELEASES, 'cache-control': 'no-store' },
+  });
+}
+
 export default {
-  fetch: (request, env) => (new URL(request.url).pathname === INSTALLS_PATH ? installs(request, env) : proxy(request)),
+  fetch: (request, env, ctx) => {
+    const path = new URL(request.url).pathname;
+    if (path === INSTALLS_PATH) return installs(request, env);
+    if (path.startsWith('/download/')) return download(request, { token: env?.GITHUB_TOKEN, waitUntil: ctx?.waitUntil?.bind(ctx) });
+    return proxy(request);
+  },
 };
