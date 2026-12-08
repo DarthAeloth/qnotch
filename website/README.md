@@ -36,7 +36,7 @@ npm run build    # static site in dist/
 | `src/components/ConsentBanner.astro` | The cookie question on every page, and the Cookie settings links that reopen it |
 | `edge/` | The Cloudflare Worker on `qnot.ch/qn/*`, which passes events on to PostHog and serves the install count the hero shows, and on `qnot.ch/download/*`, which redirects to the newest Mac disk image. [Its README](edge/README.md) covers deploying it |
 | `src/icons.ts` | Stroke icons used everywhere |
-| `og/og.html` | Source of the social preview `src/assets/og.png`; rerender with `node og/render.mjs` (needs Edge or Chrome) |
+| `og/og.html` | Source of the social preview `src/assets/og.png`; rerender with `node og/render.mjs` (needs Edge or Chrome). `og/github.html` is the 1280×640 GitHub repository preview, `docs/images/social-preview.png`; rerender with `node og/render.mjs github` and upload it under the repository's Settings → Social preview |
 | `src/layouts/Base.astro` | The head: title, description, canonical, Open Graph and Twitter tags. Pass `noindex` for pages search engines should skip |
 | `src/pages/404.astro` | The not-found page (`noindex`, left out of the sitemap) |
 | `src/pages/llms.txt.ts` | `/llms.txt`, a plain summary for AI assistants, built from the same release checks. Keep its claims in line with the page |
