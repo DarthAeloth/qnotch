@@ -14,7 +14,8 @@ namespace QNotch.Shell;
 /// (<see cref="NotchWindow.SetTucked"/>). Nothing runs while idle: it checks on foreground change, on the window in front moving or
 /// changing its title (<see cref="TitleBarWatcher"/>), when the pointer comes onto the pill and when the pill changes width or spot. The
 /// work runs on the thread pool, so a busy app never holds the UI thread, and an app that does not answer within 100 ms leaves the pill
-/// as it is.
+/// as it is. An answer that would move the pill is confirmed by a second check at least 150 ms later: an app redrawing its title bar as
+/// it gains or loses focus can for a moment report all of it as taken (Firefox does).
 /// </summary>
 internal sealed class TitleBarRoom : IDisposable
 {
@@ -27,11 +28,14 @@ internal sealed class TitleBarRoom : IDisposable
     readonly NotchNudge _nudge;
     readonly GeneralSettings _gs;
     readonly TitleBarWatcher _watch = new();
-    readonly DispatcherTimer _settle, _late;
+    readonly DispatcherTimer _settle, _late, _confirm;
     nint _front;
-    int _seq, _retries;
+    int _seq, _retries, _confirms;
+    long _pendingAt;
     bool _started, _game, _running, _again;
     Samples? _last;
+    // Where the pill was last placed (null: not yet on this display), and a different place one answer asked for, waiting for a second.
+    RoomChoice? _applied, _pending;
     double? _placedOwn; // the own spot the pill was last placed from: an app switch with Each app has its own changes it
     string _said = "";
 
@@ -48,11 +52,18 @@ internal sealed class TitleBarRoom : IDisposable
         _late = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(LateMs) };
         _settle.Tick += (_, _) => { Check(); _late.Start(); };
         _late.Tick += (_, _) => { _late.Stop(); Check(); };
+        _confirm = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(NotchPlacement.ConfirmMs) };
+        _confirm.Tick += (_, _) => { _confirm.Stop(); Check(); };
         _watch.Changed += () => { _late.Stop(); _settle.Stop(); _settle.Start(); };
         foreground.Changed += OnForeground;
         _w.HoverEntered += () => { if (Active && _shell.Mode == ShellMode.Collapsed) Check(); };
         _w.PillResized += Decide;
-        _w.MonitorChanged += () => { if (_started && _gs.MakeRoomForTabs) Follow(_front); };
+        _w.MonitorChanged += () =>
+        {
+            _applied = _pending = null; // nothing placed on this display yet: its first answer applies at once
+            _confirm.Stop();
+            if (_started && _gs.MakeRoomForTabs) Follow(_front);
+        };
         _nudge.SpotChanged += Check;
         _nudge.RoomFollows = () => Active;
         _shell.ModeChanged += m =>
@@ -101,7 +112,21 @@ internal sealed class TitleBarRoom : IDisposable
         // the setting on from Settings watches the app behind it.
         if (hwnd == 0 || Ours(hwnd)) return;
         _front = hwnd;
-        if (_started && _gs.MakeRoomForTabs) Follow(hwnd);
+        if (!_started || !_gs.MakeRoomForTabs) return;
+        // A window coming to the front on another display leaves the watch on the window under the pill, where tabs still open and close.
+        // It still checks: the window under the pill may have closed or hidden, and focus went elsewhere because of it.
+        if (Elsewhere(hwnd)) { _retries = 0; _confirms = 0; Check(); _late.Stop(); _late.Start(); }
+        else Follow(hwnd);
+    }
+
+    /// <summary>The window is on another display and does not reach onto the pill's.</summary>
+    bool Elsewhere(nint hwnd)
+    {
+        if (_w.MonitorHandle == 0 || Native.MonitorFromWindow(hwnd, GameModeNative.MONITOR_DEFAULTTONEAREST) == _w.MonitorHandle) return false;
+        if (RoomNative.DwmGetWindowAttribute(hwnd, RoomNative.DWMWA_EXTENDED_FRAME_BOUNDS, out RECT r, Marshal.SizeOf<RECT>()) != 0
+            && !Native.GetWindowRect(hwnd, out r)) return false;
+        var d = _w.MonitorBounds;
+        return r.Right <= d.Left || r.Left >= d.Right || r.Bottom <= d.Top || r.Top >= d.Bottom;
     }
 
     /// <summary>Watches the window in front (where tabs open and close) when it is an app on the pill's display, and checks now.</summary>
@@ -110,6 +135,7 @@ internal sealed class TitleBarRoom : IDisposable
         if (hwnd != 0 && _nudge.AppOf(hwnd) is not null) _watch.Watch(hwnd);
         else _watch.Stop();
         _retries = 0;
+        _confirms = 0;
         Check();
         _late.Stop();
         _late.Start(); // a window that just came up may still be laying out its title bar
@@ -121,7 +147,11 @@ internal sealed class TitleBarRoom : IDisposable
         _seq++;
         _settle.Stop();
         _late.Stop();
+        _confirm.Stop();
+        _confirms = 0;
         _last = null;
+        _pending = null;
+        _applied = new RoomChoice(false, _nudge.OwnSpot);
         _w.SetTucked(false);
         _nudge.MakeRoom(null);
         _placedOwn = _nudge.OwnSpot;
@@ -162,15 +192,36 @@ internal sealed class TitleBarRoom : IDisposable
                 if (seq != _seq) return; // cleared meanwhile
                 if (answer.Empty is null)
                 {
+                    _pending = null; // a confirmation needs two answers in a row
                     // Leave the pill as it is, and ask again up to twice, 750 ms apart: a browser busy opening tabs often misses one answer.
                     // With Each app has its own, the app switch left its glide to this check: the pill still goes to the new app's spot.
-                    if (_placedOwn != _nudge.OwnSpot && _shell.Mode == ShellMode.Collapsed) { _nudge.MakeRoom(null); _placedOwn = _nudge.OwnSpot; }
+                    if (_placedOwn != _nudge.OwnSpot && _shell.Mode == ShellMode.Collapsed) { _nudge.MakeRoom(null); _placedOwn = _nudge.OwnSpot; _applied = new RoomChoice(_applied?.Tuck == true, _placedOwn.Value); }
                     Say($"no answer from {(answer.Busy.Length > 0 ? answer.Busy : "a window")}");
                     if (_retries++ < 2) { _late.Stop(); _late.Start(); }
                     return;
                 }
                 _retries = 0;
-                _last = new Samples(answer.Empty, first, bounds);
+                var samples = new Samples(answer.Empty, first, bounds);
+                // A new place needs two answers in a row that agree (NotchPlacement.Confirm). An app that keeps answering differently gets
+                // MaxConfirms extra checks per change, then leaves the pill as it is.
+                var now = Environment.TickCount64;
+                var choice = Choose(samples);
+                switch (choice is { } c ? NotchPlacement.Confirm(c, _applied, _pending, _pendingAt, now) : RoomStep.Apply)
+                {
+                    case RoomStep.Ask:
+                        _pending = choice;
+                        _pendingAt = now;
+                        _confirm.Stop();
+                        if (_confirms++ < NotchPlacement.MaxConfirms) _confirm.Start();
+                        return;
+                    case RoomStep.Wait:
+                        if (!_confirm.IsEnabled) _confirm.Start();
+                        return;
+                }
+                _pending = null;
+                _confirms = 0;
+                _confirm.Stop();
+                _last = samples;
                 Decide();
             });
         }, TaskScheduler.Default);
@@ -183,11 +234,17 @@ internal sealed class TitleBarRoom : IDisposable
         if (!l.Bounds.Equals(_w.MonitorBounds)) { Check(); return; }
         var own = _nudge.OwnSpot;
         var choice = NotchPlacement.Room(l.Empty, l.First, StepDip, own, _w.PillWidth, _w.MaxNotchX);
+        _applied = choice;
         _w.SetTucked(choice.Tuck);
         _placedOwn = own;
         _nudge.MakeRoom(choice.Tuck || choice.X == own ? null : choice.X);
         Say(choice.Tuck ? "tucked" : choice.X == own ? "own spot" : "moved aside");
     }
+
+    /// <summary>Where <paramref name="l"/> would place the collapsed pill now, or null when nothing would be placed.</summary>
+    RoomChoice? Choose(Samples l) =>
+        !Active || _shell.Mode != ShellMode.Collapsed || !l.Bounds.Equals(_w.MonitorBounds) ? null
+        : NotchPlacement.Room(l.Empty, l.First, StepDip, _nudge.OwnSpot, _w.PillWidth, _w.MaxNotchX);
 
     /// <summary>Which points along the line are empty: each point asks the window on top there. Runs on the thread pool.</summary>
     static Answer Sample(double firstPx, double step, int count, int y, RECT display)
