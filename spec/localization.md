@@ -10,6 +10,11 @@ QNotch shows its interface in the language the user chooses. This file defines t
 | --- | --- | --- |
 | `en` | English | `one` (exactly 1), `other` |
 | `it` | Italiano | `one` (exactly 1), `other` |
+| `es-MX` | Español (México) | `one` (exactly 1), `other` |
+
+The Mexican Spanish adaptation and its validation limits are documented in [Español (México)](../docs/ESPANOL_MEXICO.md). The Calculator also offers `es-MX`. On Windows, the phone-share page follows `es-MX` when that interface language is active; other languages retain its English page.
+
+The AI tab and settings title use `ai.name` (English: AI; Mexican Spanish: IA). Computed usage periods are whole plural messages (`ai.window-days`, `ai.window-hours`, `ai.window-minutes`); their stored/consumer labels stay English. Known hook messages beginning with "Claude needs your permission to use " or "Codex needs your permission to use " use `agents.permission-to-use` in the interface, with the agent and unchanged tool name as arguments. Other incoming messages remain external content. These rules apply to both platforms.
 
 - English is the reference: every string has English text.
 - A language's name is always shown in that language, whatever the interface language is.
@@ -157,11 +162,10 @@ The check finds identifiers by these forms:
 - macOS: the Calculator's Mac-only texts, which its own catalog does not have (for example "New sheet (⌘T)" and "Return copies the result. F1 opens its explanation."), stay English in every language. They belong to the Calculator's catalog, not to these.
 - macOS: Sparkle's update windows and the system's own panels (open and save panels, the color sampler) follow the system language, not this setting.
 - macOS: the words Settings search matches besides page titles ("display monitor motion…") are English only.
-- macOS: computed usage window names ("2-day", "45-min") and the permission line a Codex hook sends ("Codex needs your permission to use …") show in English, as on Windows.
 - The AI usage lines "Resets {0}" and "Expires {0}" take a time phrase that is translated on its own ("in 2h 5m", "in under a minute"). When one of the two has no translation, the line mixes languages. Both apps.
 - Windows: the Taildrop lines "Sent {0} to {1}" and "Saved {0} to Downloads" take a translated count phrase ("3 files") as `{0}`. macOS has whole sentences for these (`taildrop.sent-files-to`, `taildrop.saved-files-to-downloads`).
 - The test notification sent from Settings keeps the language it was sent in when history shows it later. Both apps.
 - Wording: about ninety ids have different English on the two platforms beyond a platform term or capitalization (for example `shell.your-home-is-empty`: "Your Home is empty" on Windows, "No cards on Home" on macOS, and most module descriptions). Each app kept its text when the Mac strings moved into the catalogs. Aligning one lets that id move to `locales/shared/`.
 - Windows: the message of an error that the interface shows is also written to the log in the interface language.
-- The Calculator has nine languages and the rest of the interface has two. The Calculator's catalog stays separate.
+- The Calculator has ten languages and the rest of the interface has three. The Calculator's catalog stays separate.
 - A language whose plural rule is not `one` and `other` needs that rule added to both apps first.

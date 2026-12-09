@@ -24,6 +24,7 @@ internal sealed partial class SmokeTest
         {
             S.OpenPanel();
             S.SelectTab("home");
+            if (!await Until(() => !W.IsAnimating, 2000)) return "Home did not finish opening";
             S.IsEditMode = true;
             if (!S.IsEditMode) return "layout editing is unavailable";
             foreach (var card in layout.Ordered) layout.SetVisible(card.Id, true);
@@ -64,8 +65,10 @@ internal sealed partial class SmokeTest
                         range.SetValue((int)size);
                     }
                     W.RootElement.UpdateLayout();
-                    if (Math.Abs(host.ActualWidth - ((int)size * (HomeView.Unit + HomeView.Gap) - HomeView.Gap)) > 0.1
-                        || Math.Abs(host.ActualHeight - HomeView.RowHeight) > 0.1) return $"{card.Id} has wrong {size} dimensions";
+                    // Layout rounds edges to physical pixels at the monitor's scale.
+                    var tolerance = 1 / System.Windows.Media.VisualTreeHelper.GetDpi(host).DpiScaleX + 0.01;
+                    if (Math.Abs(host.ActualWidth - ((int)size * (HomeView.Unit + HomeView.Gap) - HomeView.Gap)) > tolerance
+                        || Math.Abs(host.ActualHeight - HomeView.RowHeight) > tolerance) return $"{card.Id} has wrong {size} dimensions ({host.ActualWidth} x {host.ActualHeight})";
                     if (!ReferenceEquals(host.Content, bodies[card.Id])) return $"resizing {card.Id} recreated its body";
                     if (saved is null) return "no general settings were saved";
                     var reloaded = new CardLayout(_h.Cards, JsonSerializer.Deserialize<GeneralSettings>(saved, SettingsStore.Json)!);

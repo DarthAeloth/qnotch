@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { proxy } from '../../website/edge/worker.js';
 
@@ -15,7 +16,7 @@ function sources(dir) {
     return statSync(path).isDirectory() ? sources(path) : /\.(astro|ts)$/.test(name) ? [path] : [];
   });
 }
-const site = sources(new URL('website/src', root).pathname.replace(/^\/([A-Za-z]:)/, '$1'))
+const site = sources(fileURLToPath(new URL('website/src', root)))
   .map(path => ({ path, text: readFileSync(path, 'utf8') }));
 
 const catalog = read('website/src/lib/stats.ts');

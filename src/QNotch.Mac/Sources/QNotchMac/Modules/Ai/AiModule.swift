@@ -65,7 +65,7 @@ final class AiModule: NotchModule {
         registry.cards.register(ViewContribution(id: "ai.apps", title: L.t("ai.ai-apps"), order: 70, symbol: "square.grid.2x2") { [unowned self] in
             self.track(AiAppsView(module: self, compact: true))
         })
-        registry.tabs.register(ViewContribution(id: "ai", title: "AI", order: 30, symbol: "gauge.with.dots.needle.33percent") { [unowned self] in
+        registry.tabs.register(ViewContribution(id: "ai", title: L.t("ai.name"), order: 30, symbol: "gauge.with.dots.needle.33percent") { [unowned self] in
             self.track(AiTabView(module: self))
         })
         registry.searchSources.register(SearchSource(id: "ai.apps", order: 60) { [weak self] query in
@@ -74,7 +74,7 @@ final class AiModule: NotchModule {
                 SearchHit(title: app.name, detail: L.t("ai.ai-app-opens-it"), symbol: "app") { [weak self] in self?.launch(app) }
             }
         })
-        registry.settingsSections.register(ViewContribution(id: "ai", title: "AI", order: 40, symbol: "gauge.with.dots.needle.33percent", tint: .systemPurple) { [weak self] in
+        registry.settingsSections.register(ViewContribution(id: "ai", title: L.t("ai.name"), order: 40, symbol: "gauge.with.dots.needle.33percent", tint: .systemPurple) { [weak self] in
             self?.makeSettings() ?? NSView()
         })
         for slot in 1...6 {

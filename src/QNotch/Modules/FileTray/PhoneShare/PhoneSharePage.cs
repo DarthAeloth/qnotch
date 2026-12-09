@@ -11,7 +11,46 @@ static class PhoneSharePage
     public const string Policy = "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; "
         + "img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\n";
 
-    public const string Html = """
+    public static string Html => QNotch.Core.L.Code == "es-MX" ? SpanishHtml : EnglishHtml;
+
+    // Keep protocol values and file names intact; only the page's visible text changes.
+    static string SpanishHtml
+    {
+        get
+        {
+            var html = EnglishHtml;
+            foreach (var (english, spanish) in SpanishText)
+                html = html.Replace(english, spanish, StringComparison.Ordinal);
+            return html;
+        }
+    }
+
+    static readonly (string English, string Spanish)[] SpanishText =
+    [
+        ("lang=\"en\"", "lang=\"es-MX\""),
+        ("Connecting...", "Conectando…"),
+        ("From your PC", "Desde tu PC"),
+        ("To your PC", "A tu PC"),
+        ("Loading...", "Cargando…"),
+        ("Choose photos or files", "Elige fotos o archivos"),
+        (@"Files are saved in Downloads\QNotch on the PC. Keep this page open until they are sent.", @"Los archivos se guardan en Downloads\QNotch en la PC. Mantén esta página abierta hasta que termine el envío."),
+        ("Missing on the PC", "No se encuentra en la PC"),
+        ("Sharing has ended on the PC. To continue, start sharing again in QNotch and scan the new code.", "La PC dejó de compartir. Para continuar, inicia otra sesión en QNotch y escanea el nuevo código."),
+        ("Can't reach the PC. Check that this phone is on the same Wi-Fi and the PC is awake. This page reconnects by itself.", "No se puede conectar con la PC. Revisa que el celular esté en la misma red Wi-Fi y la PC esté activa. Esta página se reconecta automáticamente."),
+        ("Connected to ", "Conectado a "),
+        ("Nothing shared from the PC. You can still send files to it.", "La PC no comparte archivos. Aún puedes enviarle archivos."),
+        ("Waiting, ", "En espera, "),
+        ("\"Cancel\"", "\"Cancelar\""),
+        ("\"Cancelled\"", "\"Cancelado\""),
+        ("Not sent: the PC is not sharing", "No se envió: la PC dejó de compartir"),
+        ("% of ", "% de "),
+        ("\"Sent\"", "\"Enviado\""),
+        ("Sent as ", "Enviado como "),
+        ("Failed: connection lost", "Error: se perdió la conexión"),
+        ("Failed: ", "Error: ")
+    ];
+
+    const string EnglishHtml = """
 <!doctype html>
 <html lang="en">
 <head>

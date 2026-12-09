@@ -61,8 +61,8 @@ public sealed partial class AiModule : INotchModule, ICadenceAware
 
         ctx.Cards.Register(new CardDescriptor("ai-usage", L.T("ai.ai-usage"), 40, () => new AiUsageCard(ctx.Shell) { DataContext = St }));
         ctx.Cards.Register(new CardDescriptor("ai-apps", L.T("ai.ai-apps"), 70, () => new AiAppsCard { DataContext = St }));
-        ctx.Tabs.Register(new TabDescriptor("ai", "AI", Glyphs.Robot, 30, () => new AiTab(ctx.Shell) { DataContext = St }));
-        ctx.SettingsSections.Register(new SettingsSectionDescriptor("ai", "AI", Glyphs.Robot, 40, () => AiSettingsSection.Create(this, _ctx)));
+        ctx.Tabs.Register(new TabDescriptor("ai", L.T("ai.name"), Glyphs.Robot, 30, () => new AiTab(ctx.Shell) { DataContext = St }));
+        ctx.SettingsSections.Register(new SettingsSectionDescriptor("ai", L.T("ai.name"), Glyphs.Robot, 40, () => AiSettingsSection.Create(this, _ctx)));
 
         // One shortcut per slot, off until the slot holds an app: an empty slot leaves its key to other apps.
         for (var i = 0; i < AiSettings.SlotCount; i++)

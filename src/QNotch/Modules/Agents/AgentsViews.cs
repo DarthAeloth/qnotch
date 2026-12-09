@@ -36,11 +36,22 @@ internal static class AgentsViews
 
     static string Status(AgentSession s) => s.Status switch
     {
-        AgentStatus.NeedsYou => s.Message,
+        AgentStatus.NeedsYou => PermissionMessage(s.Message),
         AgentStatus.Working => DateTime.UtcNow - s.Since < TimeSpan.FromMinutes(1) ? L.T("agents.working") : L.T("agents.working-for", Span(DateTime.UtcNow - s.Since)),
         AgentStatus.Done => DateTime.UtcNow - s.Since < TimeSpan.FromMinutes(1) ? L.T("agents.done-just-now") : L.T("agents.done-ago", Span(DateTime.UtcNow - s.Since)),
         _ => L.T("agents.ready"),
     };
+
+    internal static string PermissionMessage(string message)
+    {
+        foreach (var agent in new[] { "Claude", "Codex" })
+        {
+            var prefix = agent + " needs your permission to use ";
+            if (message.StartsWith(prefix, StringComparison.Ordinal))
+                return L.T("agents.permission-to-use", agent, message[prefix.Length..]);
+        }
+        return message;
+    }
 
     static string Span(TimeSpan t) => t.TotalHours >= 1 ? $"{(int)t.TotalHours}h" : $"{Math.Max(1, (int)t.TotalMinutes)}m";
 

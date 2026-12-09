@@ -69,7 +69,7 @@ internal sealed partial class SmokeTest
             if (_h.Layout.Hosts.Count != 0) return "hiding cards left Home hosts";
             var home = W.TabHost.Children.OfType<Border>().First(b => b.Child is HomeView);
             W.RootElement.UpdateLayout();
-            if (Outline.Of(home).Contains("Open Features", StringComparison.Ordinal) == false) return "empty Home has no recovery action";
+            if (Outline.Of(home).Contains(Core.L.T("shell.open-features"), StringComparison.Ordinal) == false) return "empty Home has no recovery action";
             p.SetSegments(_h.Segments.Items.Where(s => s.Slot != SegmentSlot.GameBar).Select(s => s.Id), false);
             foreach (var (segment, _) in legacySegments) segment.SetPresented!(false);
             await Task.Delay(50);

@@ -16,14 +16,17 @@ internal sealed partial class SmokeTest
                 foreach (var offset in new[] { -10000d, 0, 10000d })
                 {
                     S.ClosePanel();
+                    if (!await Until(() => !W.IsAnimating, 2000)) return $"display {i}: pill did not finish collapsing";
+                    W.RootElement.UpdateLayout();
                     W.SetNotchX(offset);
                     await Task.Delay(250);
                     var top = W.Surface.PointToScreen(new Point(0, 0));
                     var right = W.Surface.PointToScreen(new Point(W.Surface.ActualWidth, 0));
                     if (Math.Abs(top.Y - monitor.Bounds.Top) > 1) return $"display {i} offset {offset}: pill detached from full monitor top";
-                    if (top.X < monitor.Bounds.Left - 1 || right.X > monitor.Bounds.Right + 1) return $"display {i}: nudged pill outside monitor";
+                    if (top.X < monitor.Bounds.Left - 1 || right.X > monitor.Bounds.Right + 1) return $"display {i}: nudged pill outside monitor ({top.X}..{right.X}, monitor {monitor.Bounds.Left}..{monitor.Bounds.Right})";
                     S.OpenPanel();
-                    await Task.Delay(300);
+                    if (!await Until(() => !W.IsAnimating, 2000)) return $"display {i}: panel did not finish opening";
+                    W.RootElement.UpdateLayout();
                     var panel = W.Surface.PointToScreen(new Point(0, 0));
                     var panelRight = W.Surface.PointToScreen(new Point(W.Surface.ActualWidth, 0));
                     if (Math.Abs(panel.Y - monitor.Bounds.Top) > 1 || panel.X < monitor.Bounds.Left - 1 || panelRight.X > monitor.Bounds.Right + 1)

@@ -410,7 +410,14 @@ final class AgentsModule: NotchModule {
         let age = minutes < 60 ? "\(minutes)m" : "\(minutes / 60)h \(minutes % 60)m" // not shown in the first minute
         let agent = session.agent == "codex" ? "Codex · " : ""
         switch session.status {
-        case .needsYou: return agent + (session.message.isEmpty ? L.t("agents.status.needs-you") : session.message)
+        case .needsYou:
+            for name in ["Claude", "Codex"] {
+                let prefix = name + " needs your permission to use "
+                if session.message.hasPrefix(prefix) {
+                    return L.t("agents.permission-to-use", name, String(session.message.dropFirst(prefix.count)))
+                }
+            }
+            return agent + (session.message.isEmpty ? L.t("agents.status.needs-you") : session.message)
         case .working: return agent + (minutes == 0 ? L.t("agents.working") : L.t("agents.working-for", age))
         case .done: return agent + (minutes == 0 ? L.t("agents.done-just-now") : L.t("agents.done-ago", age))
         case .ready: return agent + L.t("agents.ready")

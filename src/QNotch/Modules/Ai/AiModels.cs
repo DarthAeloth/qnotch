@@ -81,12 +81,21 @@ public sealed partial class AiWindowItem : ObservableObject
 
     public void Set(UsageWindow w)
     {
-        Label = L.T(w.Label);
+        Label = WindowLabel(w);
         UsedPercent = w.UsedPercent;
         UsedText = $"{(int)Math.Round(w.UsedPercent)}%";
         LeftText = L.T("ai.left", (int)Math.Round(100 - w.UsedPercent));
         _resetsAt = w.ResetsAt;
         RefreshReset();
+    }
+
+    internal static string WindowLabel(UsageWindow w)
+    {
+        if (w.Label.StartsWith("ai.", StringComparison.Ordinal) || w.DurationSeconds is not > 0) return L.T(w.Label);
+        var seconds = w.DurationSeconds.Value;
+        if (seconds % 86400 == 0) return L.P("ai.window-days", seconds / 86400);
+        if (seconds % 3600 == 0) return L.P("ai.window-hours", seconds / 3600);
+        return L.P("ai.window-minutes", seconds / 60);
     }
 
     /// <summary>Recomputes the relative reset text (cheap; called on refresh and when the panel opens).</summary>

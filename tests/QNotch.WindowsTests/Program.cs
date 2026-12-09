@@ -14,6 +14,7 @@ QNotch.Core.L.Init(null, "en");
 
 var tests = new List<(string Name, Action Run)>
 {
+    ("Mexican Spanish: usage periods, permission prompts, calculator and phone page", EsMexicoChecks.Run),
     ("Consumer CLI contracts, synthetic quota/transcripts, bounded pipes and WPF-free clients", ConsumerChecks.Run),
     ("Analytics privacy, consent, bounded delivery, retries and identity", AnalyticsChecks.Run),
     ("Welcome tour Weather row: search and place choice record with the onboarding surface, once", AnalyticsChecks.TourWeather),

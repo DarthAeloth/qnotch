@@ -19,7 +19,11 @@ public struct UsageWindow: Equatable {
         case "Weekly Opus": return L.t("ai.weekly-opus")
         case "Weekly Sonnet": return L.t("ai.weekly-sonnet")
         case "Limit": return L.t("ai.limit")
-        default: return label
+        default:
+            guard let seconds = durationSeconds, seconds > 0 else { return label }
+            if seconds % 86400 == 0 { return L.p("ai.window-days", seconds / 86400) }
+            if seconds % 3600 == 0 { return L.p("ai.window-hours", seconds / 3600) }
+            return L.p("ai.window-minutes", seconds / 60)
         }
     }
 

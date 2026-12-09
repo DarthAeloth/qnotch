@@ -339,7 +339,8 @@ public partial class NotchWindow : Window
     internal static double MeasurePill(UIElement layer)
     {
         layer.Measure(new Size(double.PositiveInfinity, PillH));
-        return Math.Ceiling(layer.DesiredSize.Width / 4) * 4 + 2;
+        // Many active segments, or longer translated labels, must still fit the host window.
+        return Math.Min(WinW, Math.Ceiling(layer.DesiredSize.Width / 4) * 4 + 2);
     }
 
     /// <summary>Call once after the DataContext is set.</summary>

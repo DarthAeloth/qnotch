@@ -19,6 +19,8 @@ internal static class CardRenderingChecks
             try
             {
                 var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                if (QNotch.Shell.NotchWindow.MeasurePill(new Border { Width = 2000 }) > 760)
+                    throw new Exception("Long translated pill content exceeds its host window");
                 app.Resources.MergedDictionaries.Add(new ResourceDictionary());
                 app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/QNotch;component/Theme/Styles.xaml") });
                 app.Resources["AccentBrush"] = Brushes.CornflowerBlue;
